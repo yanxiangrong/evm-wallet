@@ -11,7 +11,18 @@ cargo build --release
 cargo run --release
 ```
 
-Prebuilt packages for Linux (ARM64 and x86_64), macOS (ARM64 and x86_64), and Windows (x86_64) are attached to tagged GitHub releases. Release builds are unsigned; your operating system may require explicit approval before first launch.
+Prebuilt packages for Linux (ARM64 and x86_64), macOS (ARM64 and x86_64), and Windows (x86_64) are attached to tagged GitHub releases. The packages are not signed by platform-trusted release certificates, so your operating system may require explicit approval before first launch.
+
+### Opening the macOS build
+
+The current macOS bundles have an ad-hoc integrity signature, but they are not signed with an Apple Developer ID or notarized. Gatekeeper can therefore quarantine a bundle downloaded from GitHub and report that it is damaged. After verifying that the archive came from this repository and that its SHA-256 digest matches `SHA256SUMS.txt`, move the app to `/Applications` and run:
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/EVM Wallet.app"
+open "/Applications/EVM Wallet.app"
+```
+
+Do not remove quarantine from an app obtained from an untrusted source. A future Developer ID-signed and notarized release will not require this workaround.
 
 ## Continuous integration and releases
 

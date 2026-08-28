@@ -68,6 +68,8 @@ jobs:
           mkdir -p "dist/EVM Wallet.app/Contents/MacOS"
           cp packaging/macos/Info.plist "dist/EVM Wallet.app/Contents/Info.plist"
           cp target/${{ matrix.target }}/release/$APP_NAME "dist/EVM Wallet.app/Contents/MacOS/"
+          codesign --force --deep --sign - "dist/EVM Wallet.app"
+          codesign --verify --deep --strict --verbose=2 "dist/EVM Wallet.app"
           cp README.md SECURITY.md LICENSE dist/
           ditto -c -k --sequesterRsrc --keepParent "dist/EVM Wallet.app" "dist/$APP_NAME-${GITHUB_REF_NAME}-macos-${{ matrix.arch }}.zip"
       - uses: actions/upload-artifact@v7
@@ -111,4 +113,7 @@ jobs:
       - name: Create release and upload packages
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
+        run: |
+          cd dist
+          sha256sum minimal-evm-wallet-* > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" ./* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
