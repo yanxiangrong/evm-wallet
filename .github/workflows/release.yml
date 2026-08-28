@@ -28,11 +28,21 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Install Linux build dependencies
-        run: sudo apt-get update && sudo apt-get install --yes libx11-dev libxkbcommon-dev libxkbcommon-x11-dev libxcursor-dev libxi-dev libxrandr-dev libgl1-mesa-dev
+        run: sudo apt-get update && sudo apt-get install --yes libx11-dev libxkbcommon-dev libxkbcommon-x11-dev libxcursor-dev libxi-dev libxrandr-dev libgl1-mesa-dev xvfb
       - name: Install target
         run: rustup target add ${{ matrix.target }}
       - name: Build release binary
         run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Smoke-test release binary
+        run: |
+          set +e
+          timeout 10s xvfb-run -a target/${{ matrix.target }}/release/$APP_NAME
+          status=$?
+          set -e
+          if [ "$status" -ne 124 ]; then
+            echo "Release binary exited unexpectedly with status $status"
+            exit 1
+          fi
       - name: Package
         run: |
           mkdir -p dist/package
@@ -70,6 +80,17 @@ jobs:
           cp target/${{ matrix.target }}/release/$APP_NAME "dist/EVM Wallet.app/Contents/MacOS/"
           codesign --force --deep --sign - "dist/EVM Wallet.app"
           codesign --verify --deep --strict --verbose=2 "dist/EVM Wallet.app"
+          "dist/EVM Wallet.app/Contents/MacOS/$APP_NAME" >dist/macos-smoke.log 2>&1 &
+          app_pid=$!
+          sleep 10
+          if ! kill -0 "$app_pid" 2>/dev/null; then
+            wait "$app_pid"
+            echo "macOS release app exited during smoke test"
+            cat dist/macos-smoke.log
+            exit 1
+          fi
+          kill "$app_pid"
+          wait "$app_pid" || true
           cp README.md SECURITY.md LICENSE dist/
           ditto -c -k --sequesterRsrc --keepParent "dist/EVM Wallet.app" "dist/$APP_NAME-${GITHUB_REF_NAME}-macos-${{ matrix.arch }}.zip"
       - uses: actions/upload-artifact@v7
@@ -87,6 +108,15 @@ jobs:
         run: rustup target add x86_64-pc-windows-msvc
       - name: Build release binary
         run: cargo build --release --locked --target x86_64-pc-windows-msvc
+      - name: Smoke-test release executable
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath "target/x86_64-pc-windows-msvc/release/$env:APP_NAME.exe" -PassThru
+          Start-Sleep -Seconds 10
+          if ($process.HasExited) {
+            throw "Windows release executable exited during smoke test with code $($process.ExitCode)"
+          }
+          Stop-Process -Id $process.Id
       - name: Package
         shell: pwsh
         run: |
