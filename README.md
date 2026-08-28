@@ -1,6 +1,6 @@
 # Minimal EVM Wallet
 
-A small, auditable, native desktop wallet for EVM networks. The repository currently implements only specification Phases 0 and 1: the locked `eframe` shell, chain configuration, exact integer amount conversion, and explorer URL construction. It does not yet import keys, connect to RPC endpoints, show balances, or sign transactions.
+A small, auditable, native desktop wallet for EVM networks. The repository currently implements specification Phases 0 through 2: a read-only `eframe` wallet shell, chain configuration, exact integer amount conversion, explorer URL construction, RPC chain verification, and native balance queries. It does not import keys or sign transactions.
 
 ## Build and run
 
@@ -51,7 +51,9 @@ Use Anvil or a testnet first once network features are implemented.
 
 ## Configuration
 
-The built-in Ethereum (chain 1) and BNB Smart Chain (chain 56) metadata deliberately contains empty RPC URLs. Copy `config/chains.example.toml` into the application data location and supply your own RPC endpoints in a later phase. Never commit API keys.
+The built-in Ethereum (chain 1) and BNB Smart Chain (chain 56) metadata deliberately contains empty RPC URLs. In the application, select a network, enter its HTTP(S) RPC URL, and choose **SAVE & TEST**. Then enter a public `0x` address and choose **APPLY** to query its native balance. RPC URLs are stored in the user-specific application data directory; never commit API keys.
+
+Phase 2 is strictly read-only. The public address field is a development-only account selector: no private key, keystore, signer, transfer, or unlock capability exists yet. Every connection calls `eth_chainId`; a mismatch is displayed and balance use is blocked for that endpoint.
 
 ## Implementation notes
 
@@ -61,4 +63,4 @@ The built-in Ethereum (chain 1) and BNB Smart Chain (chain 56) metadata delibera
 
 ## Known limitations
 
-Everything from Phase 2 onward remains intentionally unavailable, including RPC access, address/balance display, keystores, signing, transfers, token support, and transaction history.
+Everything from Phase 3 onward remains intentionally unavailable, including keystores, private-key import, signing, transfers, token support, and transaction history. RPC endpoints may include secrets in their URL and are stored locally; UI masking is planned for the settings phase. Detailed RPC errors are intentionally reduced to safe categories.
