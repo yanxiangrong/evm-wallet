@@ -1,0 +1,20 @@
+[package]
+name = "minimal-evm-wallet"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "A minimal native desktop wallet for EVM networks"
+license = "MIT"
+
+[dependencies]
+alloy = { version = "2.4.1", default-features = false }
+directories = "6.0.0"
+eframe = { version = "0.36.1", default-features = false, features = ["default_fonts", "glow", "x11"] }
+egui = "0.36.1"
+serde = { version = "1.0", features = ["derive"] }
+thiserror = "2.0"
+toml = "0.9"
+url = "2.5"
+
+[dev-dependencies]
+tempfile = "3.21"

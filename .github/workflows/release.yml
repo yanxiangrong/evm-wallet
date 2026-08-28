@@ -1,0 +1,114 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  APP_NAME: minimal-evm-wallet
+
+jobs:
+  linux-native:
+    name: Linux ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install Linux build dependencies
+        run: sudo apt-get update && sudo apt-get install --yes libx11-dev libxkbcommon-dev libxkbcommon-x11-dev libxcursor-dev libxi-dev libxrandr-dev libgl1-mesa-dev
+      - name: Install target
+        run: rustup target add ${{ matrix.target }}
+      - name: Build release binary
+        run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Package
+        run: |
+          mkdir -p dist/package
+          cp target/${{ matrix.target }}/release/$APP_NAME README.md SECURITY.md LICENSE dist/package/
+          tar -C dist/package -czf dist/$APP_NAME-${GITHUB_REF_NAME}-linux-${{ matrix.arch }}.tar.gz .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  macos:
+    name: macOS ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: intel
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+          - arch: apple-silicon
+            runner: macos-15
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install target
+        run: rustup target add ${{ matrix.target }}
+      - name: Build release binary
+        run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Create application bundle
+        run: |
+          mkdir -p "dist/EVM Wallet.app/Contents/MacOS"
+          cp packaging/macos/Info.plist "dist/EVM Wallet.app/Contents/Info.plist"
+          cp target/${{ matrix.target }}/release/$APP_NAME "dist/EVM Wallet.app/Contents/MacOS/"
+          cp README.md SECURITY.md LICENSE dist/
+          ditto -c -k --sequesterRsrc --keepParent "dist/EVM Wallet.app" "dist/$APP_NAME-${GITHUB_REF_NAME}-macos-${{ matrix.arch }}.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-${{ matrix.arch }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  windows:
+    name: Windows x86_64
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install target
+        run: rustup target add x86_64-pc-windows-msvc
+      - name: Build release binary
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist/package
+          Copy-Item "target/x86_64-pc-windows-msvc/release/$env:APP_NAME.exe", README.md, SECURITY.md, LICENSE -Destination dist/package
+          Compress-Archive -Path dist/package/* -DestinationPath "dist/$env:APP_NAME-$env:GITHUB_REF_NAME-windows-x86_64.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-x86_64
+          path: dist/*.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub release
+    needs: [linux-native, macos, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create release and upload packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
