@@ -111,12 +111,10 @@ jobs:
       - name: Smoke-test release executable
         shell: pwsh
         run: |
-          $process = Start-Process -FilePath "target/x86_64-pc-windows-msvc/release/$env:APP_NAME.exe" -PassThru
-          Start-Sleep -Seconds 10
-          if ($process.HasExited) {
-            throw "Windows release executable exited during smoke test with code $($process.ExitCode)"
+          & "target/x86_64-pc-windows-msvc/release/$env:APP_NAME.exe" --smoke-test
+          if ($LASTEXITCODE -ne 0) {
+            throw "Windows release executable smoke test failed with code $LASTEXITCODE"
           }
-          Stop-Process -Id $process.Id
       - name: Package
         shell: pwsh
         run: |

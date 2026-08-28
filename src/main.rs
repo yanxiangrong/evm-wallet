@@ -1,6 +1,12 @@
 use minimal_evm_wallet::app::WalletApp;
+use minimal_evm_wallet::{infrastructure::config::AppConfig, ui::theme};
 
-fn main() -> eframe::Result {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if std::env::args_os().any(|argument| argument == "--smoke-test") {
+        run_headless_smoke_test()?;
+        return Ok(());
+    }
+
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("EVM Wallet")
@@ -13,5 +19,13 @@ fn main() -> eframe::Result {
         "EVM Wallet",
         options,
         Box::new(|creation_context| Ok(Box::new(WalletApp::new(creation_context)))),
-    )
+    )?;
+    Ok(())
+}
+
+fn run_headless_smoke_test() -> Result<(), Box<dyn std::error::Error>> {
+    AppConfig::default().validate()?;
+    let context = egui::Context::default();
+    theme::install(&context);
+    Ok(())
 }

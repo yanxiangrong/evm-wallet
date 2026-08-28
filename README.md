@@ -33,7 +33,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-Release jobs also start each optimized binary for 10 seconds after compilation. Linux uses a virtual X11 display; macOS and Windows start their native GUI executable directly. A package is uploaded only if the process remains alive for the smoke-test interval. This verifies startup but does not reproduce browser-download quarantine or every end-user desktop configuration.
+Release jobs test each optimized binary after compilation. Linux uses a virtual X11 display, and macOS starts the signed application executable; both must remain alive for 10 seconds. GitHub's hosted Windows runner has no reliable interactive desktop/OpenGL session, so the final Windows executable runs its headless `--smoke-test` path to initialize egui styling and validate built-in configuration. This does not reproduce browser-download quarantine or every end-user desktop configuration.
 
 Linux packages require an X11 desktop and the corresponding runtime libraries. The macOS application bundles are not notarized, and Windows executables are not Authenticode-signed.
 
